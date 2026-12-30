@@ -4,6 +4,22 @@ import torch.nn as nn
 import numpy as np
 from PIL import Image
 from pathlib import Path
+from io import BytesIO
+from datetime import datetime
+
+# PDF libraries
+from reportlab.lib.pagesizes import A4
+from reportlab.lib import colors
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.units import inch
+from reportlab.platypus import (
+    SimpleDocTemplate,
+    Paragraph,
+    Spacer,
+    Image as PDFImage,
+    Table,
+    TableStyle
+)
 
 st.set_page_config(page_title="NeuroFusion", layout="wide")
 
@@ -15,11 +31,13 @@ st.subheader(
 
 st.info("Research prototype only. Not intended for clinical diagnosis.")
 
+
 # ---------------- MODEL ARCHITECTURE ----------------
 
 class ConvBlock(nn.Module):
     def __init__(self, in_channels, out_channels):
         super().__init__()
+
         self.block = nn.Sequential(
             nn.Conv2d(in_channels, out_channels, 3, padding=1),
             nn.ReLU(inplace=True),
@@ -55,6 +73,7 @@ class UNet(nn.Module):
         self.output = nn.Conv2d(16, num_classes, 1)
 
     def forward(self, x):
+
         e1 = self.enc1(x)
         e2 = self.enc2(self.pool(e1))
         e3 = self.enc3(self.pool(e2))
@@ -72,6 +91,7 @@ class UNet(nn.Module):
 
 @st.cache_resource
 def load_model():
+
     model = UNet(num_classes=4)
 
     model_path = Path(__file__).parent / "neurofusion_unet.pth"
@@ -100,12 +120,7 @@ except Exception as e:
     st.stop()
 
 
-# ---------------- COLOUR SETTINGS ----------------
-
-# Class 0 = Black
-# Class 1 = Green
-# Class 2 = Red
-# Class 3 = Blue
+# ---------------- COLOURS ----------------
 
 COLORS = np.array([
     [0, 0, 0],
@@ -113,6 +128,146 @@ COLORS = np.array([
     [255, 0, 0],
     [0, 0, 255]
 ], dtype=np.uint8)
+
+
+# ---------------- PDF GENERATION FUNCTION ----------------
+
+def generate_pdf(original, mask, overlay, percentages):
+
+    pdf_buffer = BytesIO()
+
+    document = SimpleDocTemplate(
+        pdf_buffer,
+        pagesize=A4,
+        rightMargin=40,
+        leftMargin=40,
+        topMargin=40,
+        bottomMargin=40
+    )
+
+    styles = getSampleStyleSheet()
+
+    content = []
+
+    content.append(
+        Paragraph("NeuroFusion MRI Analysis Report", styles["Title"])
+    )
+
+    content.append(Spacer(1, 15))
+
+    content.append(
+        Paragraph(
+            "Multi-Modal MRI Fusion and Deep Learning "
+            "for Brain Tumor Detection and Segmentation",
+            styles["Normal"]
+        )
+    )
+
+    content.append(Spacer(1, 15))
+
+    content.append(
+        Paragraph(
+            "Analysis Date: " + datetime.now().strftime("%d-%m-%Y %H:%M:%S"),
+            styles["Normal"]
+        )
+    )
+
+    content.append(Spacer(1, 20))
+
+    # Convert images into PNG memory files
+
+    def convert_image(array):
+
+        image_buffer = BytesIO()
+
+        Image.fromarray(array).save(image_buffer, format="PNG")
+
+        image_buffer.seek(0)
+
+        return image_buffer
+
+    original_buffer = convert_image(original)
+    mask_buffer = convert_image(mask)
+    overlay_buffer = convert_image(overlay)
+
+    content.append(
+        Paragraph("1. Original MRI Image", styles["Heading2"])
+    )
+
+    content.append(
+        PDFImage(original_buffer, width=3*inch, height=3*inch)
+    )
+
+    content.append(Spacer(1, 15))
+
+    content.append(
+        Paragraph("2. Coloured Segmentation Mask", styles["Heading2"])
+    )
+
+    content.append(
+        PDFImage(mask_buffer, width=3*inch, height=3*inch)
+    )
+
+    content.append(Spacer(1, 15))
+
+    content.append(
+        Paragraph("3. MRI Segmentation Overlay", styles["Heading2"])
+    )
+
+    content.append(
+        PDFImage(overlay_buffer, width=3*inch, height=3*inch)
+    )
+
+    content.append(Spacer(1, 20))
+
+    content.append(
+        Paragraph("4. Pixel Distribution Analysis", styles["Heading2"])
+    )
+
+    table_data = [
+        ["Class", "Pixel Percentage"]
+    ]
+
+    for i, percentage in enumerate(percentages):
+        table_data.append([
+            f"Class {i}",
+            f"{percentage:.2f}%"
+        ])
+
+    table = Table(table_data, colWidths=[200, 200])
+
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.darkblue),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("GRID", (0, 0), (-1, -1), 1, colors.black),
+        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ("PADDING", (0, 0), (-1, -1), 8)
+    ]))
+
+    content.append(table)
+
+    content.append(Spacer(1, 20))
+
+    content.append(
+        Paragraph("5. Disclaimer", styles["Heading2"])
+    )
+
+    content.append(
+        Paragraph(
+            "This report contains experimental AI model predictions. "
+            "Pixel percentages represent predicted class distribution "
+            "and are not tumour probabilities, verified tumour grades, "
+            "or a medical diagnosis. This application is intended "
+            "for academic research and educational purposes only.",
+            styles["Normal"]
+        )
+    )
+
+    document.build(content)
+
+    pdf_buffer.seek(0)
+
+    return pdf_buffer.getvalue()
 
 
 # ---------------- MRI UPLOAD ----------------
@@ -144,6 +299,7 @@ if uploaded_file is not None:
     # ---------------- PREDICTION ----------------
 
     with torch.no_grad():
+
         prediction = model(input_tensor)
 
         predicted_mask = (
@@ -156,12 +312,12 @@ if uploaded_file is not None:
 
     colored_mask = COLORS[predicted_mask]
 
-    # ---------------- OVERLAY ----------------
-
     original_rgb = np.stack(
         [img_array * 255] * 3,
         axis=-1
     ).astype(np.uint8)
+
+    # ---------------- OVERLAY ----------------
 
     overlay = original_rgb.copy()
 
@@ -206,6 +362,8 @@ if uploaded_file is not None:
 
     total_pixels = predicted_mask.size
 
+    percentages = []
+
     for i in range(4):
 
         percentage = (
@@ -213,11 +371,13 @@ if uploaded_file is not None:
             total_pixels * 100
         )
 
+        percentages.append(percentage)
+
         st.write(f"Class {i}: {percentage:.2f}%")
 
         st.progress(float(percentage / 100))
 
-    # ---------------- LEGEND ----------------
+    # ---------------- COLOUR LEGEND ----------------
 
     st.header("Segmentation Colour Legend")
 
@@ -231,9 +391,33 @@ if uploaded_file is not None:
     ⚫ **Black** – Class 0
     """)
 
-    st.warning(
-        "Class labels and pixel percentages are model predictions. "
-        "They are not verified tumour probabilities, grades, "
-        "or clinical diagnoses."
-    )
+    # ---------------- PDF DOWNLOAD ----------------
 
+    st.header("📄 Download MRI Analysis Report")
+
+    try:
+
+        pdf_data = generate_pdf(
+            original_rgb,
+            colored_mask,
+            overlay,
+            percentages
+        )
+
+        st.download_button(
+            label="⬇️ Download PDF Report",
+            data=pdf_data,
+            file_name="NeuroFusion_MRI_Report.pdf",
+            mime="application/pdf"
+        )
+
+        st.success("PDF report generated successfully!")
+
+    except Exception as e:
+
+        st.error(f"PDF generation failed: {e}")
+
+    st.warning(
+        "These are model predictions, not verified tumour "
+        "probabilities or clinical diagnoses."
+    )
