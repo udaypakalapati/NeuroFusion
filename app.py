@@ -307,20 +307,14 @@ if uploaded_file is not None:
             .squeeze()
             .numpy()
         )
-       st.subheader("Model Prediction Debugging")
+           # DEBUG PREDICTION
+    st.subheader("Model Prediction Debugging")
 
-unique, counts = np.unique(
-    predicted_mask,
-    return_counts=True
-)
+    unique, counts = np.unique(predicted_mask, return_counts=True)
 
-for class_id, count in zip(unique, counts):
-
-    percentage = (count / predicted_mask.size) * 100
-
-    st.write(
-        f"Class {class_id}: {count} pixels ({percentage:.2f}%)"
-    )
+    for class_id, count in zip(unique, counts):
+        percentage = (count / predicted_mask.size) * 100
+        st.write(f"Class {class_id}: {count} pixels ({percentage:.2f}%)")
 
     # ---------------- COLOURED MASK ----------------
 
