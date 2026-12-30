@@ -1,4 +1,3 @@
-```python
 import streamlit as st
 import torch
 import torch.nn as nn
@@ -237,4 +236,4 @@ if uploaded_file is not None:
         "They are not verified tumour probabilities, grades, "
         "or clinical diagnoses."
     )
-```
+
