@@ -1,4 +1,3 @@
-```python
 import streamlit as st
 import torch
 import torch.nn as nn
@@ -1343,4 +1342,3 @@ elif page == "About NeuroFusion":
     This application is an educational research prototype.
     It is not intended for clinical diagnosis or treatment decisions.
     """)
-```
