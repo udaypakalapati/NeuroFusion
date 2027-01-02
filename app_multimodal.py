@@ -36,6 +36,7 @@ h1, h2, h3 {
 </style>
 """, unsafe_allow_html=True)
 
+
 # ==========================================
 # MODEL ARCHITECTURE
 # ==========================================
@@ -49,7 +50,6 @@ class DoubleConv(nn.Module):
             nn.Conv2d(in_channels, out_channels, 3, padding=1),
             nn.BatchNorm2d(out_channels),
             nn.ReLU(inplace=True),
-
             nn.Conv2d(out_channels, out_channels, 3, padding=1),
             nn.BatchNorm2d(out_channels),
             nn.ReLU(inplace=True)
@@ -136,6 +136,7 @@ def load_model():
     )
 
     model.load_state_dict(state_dict)
+
     model.to(device)
     model.eval()
 
@@ -235,7 +236,11 @@ def create_report(prediction):
     pdf.drawString(50, 790, "NeuroFusion MRI Analysis")
 
     pdf.setFont("Helvetica", 11)
-    pdf.drawString(50, 755, "Multimodal MRI Segmentation Report")
+
+    pdf.drawString(
+        50, 755,
+        "Multimodal MRI Segmentation Report"
+    )
 
     pdf.drawString(
         50, 715,
@@ -301,6 +306,7 @@ st.info(
     "not a medical diagnostic tool."
 )
 
+
 # ==========================================
 # SIDEBAR
 # ==========================================
@@ -317,6 +323,7 @@ page = st.sidebar.radio(
         "About"
     ]
 )
+
 
 # ==========================================
 # DASHBOARD
@@ -397,14 +404,18 @@ elif page == "MRI Upload":
                     volumes = []
                     reference_nii = None
 
-                    for index, file in enumerate(files_list):
+                    for file in files_list:
 
                         volume, nii = read_mri(file)
 
                         if reference_nii is None:
+
                             reference_nii = nii
+
                         else:
+
                             if volume.shape != volumes[0].shape:
+
                                 raise ValueError(
                                     "MRI volumes have different dimensions."
                                 )
@@ -414,6 +425,7 @@ elif page == "MRI Upload":
                                 reference_nii.affine,
                                 atol=1e-3
                             ):
+
                                 raise ValueError(
                                     "MRI volumes have different spatial alignment."
                                 )
@@ -423,6 +435,7 @@ elif page == "MRI Upload":
                     image = np.stack(volumes, axis=0)
 
                     if image.shape[:3] != (4, 240, 240):
+
                         raise ValueError(
                             "Expected four registered 240 x 240 MRI volumes."
                         )
@@ -440,7 +453,9 @@ elif page == "MRI Upload":
                 st.session_state["prediction"] = prediction
                 st.session_state["reference_nii"] = reference_nii
 
-                st.success("MRI segmentation completed successfully!")
+                st.success(
+                    "MRI segmentation completed successfully!"
+                )
 
             except Exception as e:
 
@@ -448,7 +463,9 @@ elif page == "MRI Upload":
 
     else:
 
-        st.warning("Please upload all four MRI modalities.")
+        st.warning(
+            "Please upload all four MRI modalities."
+        )
 
 
 # ==========================================
@@ -461,7 +478,9 @@ elif page == "Segmentation":
 
     if "prediction" not in st.session_state:
 
-        st.warning("Please upload and process MRI scans first.")
+        st.warning(
+            "Please upload and process MRI scans first."
+        )
 
     else:
 
@@ -488,9 +507,13 @@ elif page == "Segmentation":
             index=3
         )
 
-        modality_index = modality_names.index(selected_modality)
+        modality_index = modality_names.index(
+            selected_modality
+        )
 
-        original = image[modality_index, :, :, slice_index]
+        original = image[
+            modality_index, :, :, slice_index
+        ]
 
         mask = prediction[:, :, slice_index]
 
@@ -506,6 +529,7 @@ elif page == "Segmentation":
             ax.axis("off")
 
             st.pyplot(fig)
+
             plt.close(fig)
 
         with col2:
@@ -515,6 +539,7 @@ elif page == "Segmentation":
             fig, ax = plt.subplots()
 
             ax.imshow(original, cmap="gray")
+
             ax.imshow(
                 np.ma.masked_where(mask == 0, mask),
                 cmap="jet",
@@ -526,6 +551,7 @@ elif page == "Segmentation":
             ax.axis("off")
 
             st.pyplot(fig)
+
             plt.close(fig)
 
         st.subheader("Predicted Tumour Regions")
@@ -540,14 +566,18 @@ elif page == "Segmentation":
 
             count = int(np.sum(prediction == class_id))
 
-            st.write(f"**{name}:** {count} predicted voxels")
+            st.write(
+                f"**{name}:** {count} predicted voxels"
+            )
 
         st.caption(
             "These are model-predicted segmentation regions, "
             "not confirmed clinical findings."
         )
 
-        # Download segmentation
+        # ==================================
+        # DOWNLOAD SEGMENTATION NIFTI
+        # ==================================
 
         reference_nii = st.session_state["reference_nii"]
 
@@ -559,14 +589,30 @@ elif page == "Segmentation":
 
         output_nii.header.set_data_dtype(np.uint8)
 
-        output_buffer = BytesIO()
+        # Corrected NIfTI saving method
 
-        nib.save(
-            output_nii,
-            output_buffer
-        )
+        temp_path = None
 
-        output_buffer.seek(0)
+        try:
+
+            with tempfile.NamedTemporaryFile(
+                suffix=".nii.gz",
+                delete=False
+            ) as temp:
+
+                temp_path = temp.name
+
+            nib.save(output_nii, temp_path)
+
+            with open(temp_path, "rb") as file:
+
+                output_buffer = file.read()
+
+        finally:
+
+            if temp_path and os.path.exists(temp_path):
+
+                os.unlink(temp_path)
 
         st.download_button(
             "Download Segmentation NIfTI",
@@ -575,7 +621,9 @@ elif page == "Segmentation":
             mime="application/gzip"
         )
 
-        # PDF report
+        # ==================================
+        # PDF REPORT
+        # ==================================
 
         report = create_report(prediction)
 
@@ -601,13 +649,21 @@ elif page == "Model Information":
 
     st.write("**Output Classes:** 4")
 
-    st.write("**Input Modalities:** T1, T1ce, T2, FLAIR")
+    st.write(
+        "**Input Modalities:** T1, T1ce, T2, FLAIR"
+    )
 
-    st.write("**Training Dataset:** BraTS 2021 Task 1")
+    st.write(
+        "**Training Dataset:** BraTS 2021 Task 1"
+    )
 
-    st.write("**Training Framework:** PyTorch")
+    st.write(
+        "**Training Framework:** PyTorch"
+    )
 
-    st.write("**Fusion Method:** Early Fusion / Channel Concatenation")
+    st.write(
+        "**Fusion Method:** Early Fusion / Channel Concatenation"
+    )
 
     st.write("**Training Patients:** 16")
 
@@ -646,4 +702,6 @@ elif page == "About":
     purposes only.
     """)
 
-    st.caption("Developed as a CSE final-year project.")
+    st.caption(
+        "Developed as a CSE final-year project."
+    )
