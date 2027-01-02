@@ -9,30 +9,104 @@ import os
 from pathlib import Path
 from io import BytesIO
 from reportlab.pdfgen import canvas
+from datetime import datetime
 
 # ==========================================
 # PAGE CONFIGURATION
 # ==========================================
 
 st.set_page_config(
-    page_title="NeuroFusion | Brain MRI Analysis",
+    page_title="NeuroFusion | Medical AI",
     page_icon="🧠",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
+
+# ==========================================
+# PROFESSIONAL CSS
+# ==========================================
 
 st.markdown("""
 <style>
-.main {
-    background-color: #f5f8fc;
+
+.stApp {
+    background-color: #f4f7fb;
 }
+
+header {
+    background-color: transparent;
+}
+
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+}
+
 h1, h2, h3 {
-    color: #123b68;
+    color: #15365b;
 }
-.stButton>button {
+
+[data-testid="stSidebar"] {
+    background-color: #102b49;
+}
+
+[data-testid="stSidebar"] * {
+    color: white !important;
+}
+
+[data-testid="stMetric"] {
+    background-color: white;
+    padding: 20px;
+    border-radius: 12px;
+    border: 1px solid #e2eaf3;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+
+.stButton > button {
     background-color: #1769aa;
     color: white;
     border-radius: 8px;
+    border: none;
+    padding: 10px 20px;
+    font-weight: 600;
 }
+
+.stButton > button:hover {
+    background-color: #104b80;
+    color: white;
+}
+
+.card {
+    background-color: white;
+    padding: 22px;
+    border-radius: 12px;
+    border: 1px solid #e2eaf3;
+    margin-bottom: 15px;
+}
+
+.hero {
+    background: linear-gradient(110deg, #102b49, #1769aa);
+    padding: 35px;
+    border-radius: 16px;
+    color: white;
+    margin-bottom: 25px;
+}
+
+.hero h1 {
+    color: white;
+    font-size: 35px;
+}
+
+.hero p {
+    color: #e1edfa;
+    font-size: 16px;
+}
+
+.small-text {
+    color: #64748b;
+    font-size: 13px;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -50,6 +124,7 @@ class DoubleConv(nn.Module):
             nn.Conv2d(in_channels, out_channels, 3, padding=1),
             nn.BatchNorm2d(out_channels),
             nn.ReLU(inplace=True),
+
             nn.Conv2d(out_channels, out_channels, 3, padding=1),
             nn.BatchNorm2d(out_channels),
             nn.ReLU(inplace=True)
@@ -112,7 +187,7 @@ class NeuroFusionUNet(nn.Module):
 
 
 # ==========================================
-# LOAD TRAINED MODEL
+# LOAD MODEL
 # ==========================================
 
 @st.cache_resource
@@ -122,12 +197,10 @@ def load_model():
 
     model = NeuroFusionUNet()
 
-    model_path = Path(__file__).parent / "neurofusion_final_fp16.pth"
-
-    if not model_path.exists():
-        raise FileNotFoundError(
-            "neurofusion_final_fp16.pth not found in repository."
-        )
+    model_path = (
+        Path(__file__).parent /
+        "neurofusion_final_fp16.pth"
+    )
 
     state_dict = torch.load(
         model_path,
@@ -136,7 +209,6 @@ def load_model():
     )
 
     model.load_state_dict(state_dict)
-
     model.to(device)
     model.eval()
 
@@ -144,7 +216,7 @@ def load_model():
 
 
 # ==========================================
-# MRI PREPROCESSING
+# PREPROCESSING
 # ==========================================
 
 def normalize_volume(volume):
@@ -169,25 +241,26 @@ def normalize_volume(volume):
 
 def read_mri(uploaded_file):
 
-    data = uploaded_file.getvalue()
+    with tempfile.NamedTemporaryFile(
+        suffix=".nii.gz"
+    ) as temp:
 
-    with tempfile.NamedTemporaryFile(suffix=".nii.gz") as temp:
-
-        temp.write(data)
+        temp.write(uploaded_file.getvalue())
         temp.flush()
 
         nii = nib.load(temp.name)
 
-        return nii.get_fdata().astype(np.float32), nii
+        return (
+            nii.get_fdata().astype(np.float32),
+            nii
+        )
 
 
 # ==========================================
-# MULTIMODAL PREDICTION
+# PREDICTION
 # ==========================================
 
 def predict_segmentation(model, image):
-
-    device = torch.device("cpu")
 
     predictions = []
 
@@ -207,49 +280,59 @@ def predict_segmentation(model, image):
                 axis=0
             )
 
-            batch = torch.from_numpy(batch).float().to(device)
+            batch = torch.from_numpy(batch).float()
 
             outputs = model(batch)
 
-            predicted = torch.argmax(outputs, dim=1)
+            predicted = torch.argmax(
+                outputs,
+                dim=1
+            )
 
             predictions.extend(
                 predicted.cpu().numpy()
             )
 
-    return np.stack(predictions, axis=-1).astype(np.uint8)
+    return np.stack(
+        predictions,
+        axis=-1
+    ).astype(np.uint8)
 
 
 # ==========================================
 # PDF REPORT
 # ==========================================
 
-def create_report(prediction):
+def create_report(prediction, patient_id):
 
     buffer = BytesIO()
 
     pdf = canvas.Canvas(buffer)
 
-    pdf.setTitle("NeuroFusion MRI Segmentation Report")
+    pdf.setTitle("NeuroFusion MRI Report")
 
-    pdf.setFont("Helvetica-Bold", 18)
-    pdf.drawString(50, 790, "NeuroFusion MRI Analysis")
+    pdf.setFont("Helvetica-Bold", 20)
+    pdf.drawString(50, 790, "NEUROFUSION")
 
-    pdf.setFont("Helvetica", 11)
-
+    pdf.setFont("Helvetica", 12)
     pdf.drawString(
-        50, 755,
-        "Multimodal MRI Segmentation Report"
+        50, 760,
+        "Multi-Modal Brain MRI Segmentation Report"
     )
 
     pdf.drawString(
-        50, 715,
-        "Model: Four-Modality U-Net"
+        50, 725,
+        f"Patient ID: {patient_id}"
     )
 
     pdf.drawString(
-        50, 695,
-        "Input: T1, T1ce, T2 and FLAIR"
+        50, 705,
+        f"Date: {datetime.now().strftime('%d-%m-%Y')}"
+    )
+
+    pdf.drawString(
+        50, 675,
+        "Predicted Segmentation Results"
     )
 
     labels = {
@@ -258,14 +341,14 @@ def create_report(prediction):
         3: "Enhancing Tumour"
     }
 
-    y = 650
+    y = 640
 
     for class_id, name in labels.items():
 
         count = int(np.sum(prediction == class_id))
 
         pdf.drawString(
-            50, y,
+            60, y,
             f"{name}: {count} predicted voxels"
         )
 
@@ -275,7 +358,8 @@ def create_report(prediction):
 
     pdf.drawString(
         50, 80,
-        "Educational research prototype. Not for clinical diagnosis."
+        "Educational research prototype. "
+        "Not intended for clinical diagnosis."
     )
 
     pdf.save()
@@ -286,42 +370,39 @@ def create_report(prediction):
 
 
 # ==========================================
-# APPLICATION HEADER
-# ==========================================
-
-st.title("🧠 NeuroFusion")
-
-st.subheader(
-    "Multi-Modal MRI Fusion and Deep Learning "
-    "for Brain Tumour Segmentation"
-)
-
-st.write(
-    "Upload four MRI modalities to generate "
-    "AI-based segmentation results."
-)
-
-st.info(
-    "This is an educational research prototype, "
-    "not a medical diagnostic tool."
-)
-
-
-# ==========================================
 # SIDEBAR
 # ==========================================
 
-st.sidebar.title("Navigation")
+st.sidebar.markdown(
+    "# 🧠 NeuroFusion"
+)
+
+st.sidebar.caption(
+    "MULTIMODAL MEDICAL AI"
+)
+
+st.sidebar.markdown("---")
 
 page = st.sidebar.radio(
-    "Select Section",
+    "MAIN MENU",
     [
         "Dashboard",
         "MRI Upload",
-        "Segmentation",
-        "Model Information",
-        "About"
+        "MRI Visualization",
+        "Tumour Segmentation",
+        "Model Performance",
+        "Patient Records",
+        "Download Reports",
+        "About NeuroFusion"
     ]
+)
+
+st.sidebar.markdown("---")
+
+st.sidebar.success("Model: Multimodal 2D U-Net")
+
+st.sidebar.caption(
+    "Research Prototype | BraTS 2021"
 )
 
 
@@ -331,25 +412,60 @@ page = st.sidebar.radio(
 
 if page == "Dashboard":
 
-    st.header("Project Dashboard")
-
-    col1, col2, col3 = st.columns(3)
-
-    col1.metric("MRI Modalities", "4")
-    col2.metric("Model Architecture", "2D U-Net")
-    col3.metric("Output Classes", "4")
-
     st.markdown("""
-    ### Project Features
+    <div class="hero">
+        <h1>NeuroFusion Medical AI</h1>
+        <p>
+        Multi-Modal MRI Fusion and Deep Learning
+        for Brain Tumour Detection and Segmentation
+        </p>
+        <p>AI-powered experimental brain MRI segmentation platform</p>
+    </div>
+    """, unsafe_allow_html=True)
 
-    - Multi-modal MRI input
-    - T1, T1ce, T2 and FLAIR processing
-    - Deep learning-based segmentation
-    - Four-class prediction
-    - MRI visualization
-    - Segmentation overlay
-    - PDF report generation
-    """)
+    st.subheader("Project Overview")
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    col1.metric("MRI Modalities", "04")
+    col2.metric("Output Classes", "04")
+    col3.metric("Training Patients", "16")
+    col4.metric("Validation Patients", "04")
+
+    st.markdown("### Supported MRI Modalities")
+
+    c1, c2, c3, c4 = st.columns(4)
+
+    c1.markdown(
+        '<div class="card"><h3>T1</h3><p>Structural MRI</p></div>',
+        unsafe_allow_html=True
+    )
+
+    c2.markdown(
+        '<div class="card"><h3>T1ce</h3><p>Contrast-enhanced MRI</p></div>',
+        unsafe_allow_html=True
+    )
+
+    c3.markdown(
+        '<div class="card"><h3>T2</h3><p>Fluid-sensitive MRI</p></div>',
+        unsafe_allow_html=True
+    )
+
+    c4.markdown(
+        '<div class="card"><h3>FLAIR</h3><p>Fluid-attenuated MRI</p></div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown("### Application Workflow")
+
+    st.info(
+        "MRI Upload → Preprocessing → Multimodal Fusion "
+        "→ U-Net Segmentation → Visualization → Report"
+    )
+
+    st.markdown(
+        "**Model:** 2D U-Net with four-channel early fusion."
+    )
 
 
 # ==========================================
@@ -358,51 +474,75 @@ if page == "Dashboard":
 
 elif page == "MRI Upload":
 
-    st.header("Upload MRI Modalities")
+    st.title("📤 MRI Scan Upload")
 
-    t1_file = st.file_uploader(
-        "Upload T1 MRI",
-        type=["nii", "gz"],
-        key="t1"
+    st.write(
+        "Upload all four registered MRI modalities "
+        "from the same patient."
     )
 
-    t1ce_file = st.file_uploader(
-        "Upload T1ce MRI",
-        type=["nii", "gz"],
-        key="t1ce"
+    patient_id = st.text_input(
+        "Patient ID",
+        value="BraTS2021_01605"
     )
 
-    t2_file = st.file_uploader(
-        "Upload T2 MRI",
-        type=["nii", "gz"],
-        key="t2"
-    )
+    col1, col2 = st.columns(2)
 
-    flair_file = st.file_uploader(
-        "Upload FLAIR MRI",
-        type=["nii", "gz"],
-        key="flair"
-    )
+    with col1:
 
-    if all([t1_file, t1ce_file, t2_file, flair_file]):
+        t1_file = st.file_uploader(
+            "T1 MRI",
+            type=["nii", "gz"],
+            key="t1"
+        )
 
-        st.success("All four MRI files uploaded!")
+        t1ce_file = st.file_uploader(
+            "T1ce MRI",
+            type=["nii", "gz"],
+            key="t1ce"
+        )
 
-        if st.button("Process MRI Scans"):
+    with col2:
+
+        t2_file = st.file_uploader(
+            "T2 MRI",
+            type=["nii", "gz"],
+            key="t2"
+        )
+
+        flair_file = st.file_uploader(
+            "FLAIR MRI",
+            type=["nii", "gz"],
+            key="flair"
+        )
+
+    if all([
+        t1_file,
+        t1ce_file,
+        t2_file,
+        flair_file
+    ]):
+
+        st.success("All four modalities uploaded.")
+
+        if st.button(
+            "🚀 Process MRI Scans",
+            use_container_width=True
+        ):
 
             try:
 
-                with st.spinner("Loading MRI volumes..."):
+                files_list = [
+                    t1_file,
+                    t1ce_file,
+                    t2_file,
+                    flair_file
+                ]
 
-                    files_list = [
-                        t1_file,
-                        t1ce_file,
-                        t2_file,
-                        flair_file
-                    ]
+                volumes = []
+                reference_nii = None
 
-                    volumes = []
-                    reference_nii = None
+                with st.spinner("Preprocessing MRI scans..."):
 
                     for file in files_list:
 
@@ -417,7 +557,7 @@ elif page == "MRI Upload":
                             if volume.shape != volumes[0].shape:
 
                                 raise ValueError(
-                                    "MRI volumes have different dimensions."
+                                    "MRI dimensions do not match."
                                 )
 
                             if not np.allclose(
@@ -427,20 +567,27 @@ elif page == "MRI Upload":
                             ):
 
                                 raise ValueError(
-                                    "MRI volumes have different spatial alignment."
+                                    "MRI spatial alignment does not match."
                                 )
 
-                        volumes.append(normalize_volume(volume))
+                        volumes.append(
+                            normalize_volume(volume)
+                        )
 
-                    image = np.stack(volumes, axis=0)
+                    image = np.stack(
+                        volumes,
+                        axis=0
+                    )
 
                     if image.shape[:3] != (4, 240, 240):
 
                         raise ValueError(
-                            "Expected four registered 240 x 240 MRI volumes."
+                            "Expected four 240 x 240 MRI volumes."
                         )
 
-                with st.spinner("Running NeuroFusion segmentation..."):
+                with st.spinner(
+                    "Running NeuroFusion AI model..."
+                ):
 
                     model = load_model()
 
@@ -452,6 +599,7 @@ elif page == "MRI Upload":
                 st.session_state["mri_image"] = image
                 st.session_state["prediction"] = prediction
                 st.session_state["reference_nii"] = reference_nii
+                st.session_state["patient_id"] = patient_id
 
                 st.success(
                     "MRI segmentation completed successfully!"
@@ -461,54 +609,86 @@ elif page == "MRI Upload":
 
                 st.error(f"Processing error: {e}")
 
+
+# ==========================================
+# MRI VISUALIZATION
+# ==========================================
+
+elif page == "MRI Visualization":
+
+    st.title("🧠 MRI Visualization")
+
+    if "mri_image" not in st.session_state:
+
+        st.warning("Upload and process MRI scans first.")
+
     else:
 
-        st.warning(
-            "Please upload all four MRI modalities."
+        image = st.session_state["mri_image"]
+
+        names = ["T1", "T1ce", "T2", "FLAIR"]
+
+        slice_index = st.slider(
+            "Select MRI Slice",
+            0,
+            image.shape[-1] - 1,
+            image.shape[-1] // 2
         )
 
+        cols = st.columns(4)
+
+        for i, name in enumerate(names):
+
+            with cols[i]:
+
+                st.subheader(name)
+
+                fig, ax = plt.subplots()
+
+                ax.imshow(
+                    image[i, :, :, slice_index],
+                    cmap="gray"
+                )
+
+                ax.axis("off")
+
+                st.pyplot(fig)
+
+                plt.close(fig)
+
 
 # ==========================================
-# SEGMENTATION RESULTS
+# TUMOUR SEGMENTATION
 # ==========================================
 
-elif page == "Segmentation":
+elif page == "Tumour Segmentation":
 
-    st.header("Tumour Segmentation Results")
+    st.title("🎯 Tumour Segmentation")
 
     if "prediction" not in st.session_state:
 
-        st.warning(
-            "Please upload and process MRI scans first."
-        )
+        st.warning("Please process an MRI scan first.")
 
     else:
 
         image = st.session_state["mri_image"]
         prediction = st.session_state["prediction"]
 
-        slice_index = st.slider(
-            "Select MRI Slice",
-            0,
-            prediction.shape[-1] - 1,
-            prediction.shape[-1] // 2
-        )
+        names = ["T1", "T1ce", "T2", "FLAIR"]
 
-        modality_names = [
-            "T1",
-            "T1ce",
-            "T2",
-            "FLAIR"
-        ]
-
-        selected_modality = st.selectbox(
+        modality = st.selectbox(
             "Select MRI Modality",
-            modality_names,
+            names,
             index=3
         )
 
-        modality_index = modality_names.index(
-            selected_modality
+        modality_index = names.index(modality)
+
+        slice_index = st.slider(
+            "Select Slice",
+            0,
+            prediction.shape[-1] - 1,
+            prediction.shape[-1] // 2
         )
 
         original = image[
@@ -534,7 +714,7 @@ elif page == "Segmentation":
 
         with col2:
 
-            st.subheader("Predicted Segmentation")
+            st.subheader("AI Segmentation Overlay")
 
             fig, ax = plt.subplots()
 
@@ -554,7 +734,7 @@ elif page == "Segmentation":
 
             plt.close(fig)
 
-        st.subheader("Predicted Tumour Regions")
+        st.markdown("### Predicted Region Statistics")
 
         labels = {
             1: "NCR/NET",
@@ -562,22 +742,152 @@ elif page == "Segmentation":
             3: "Enhancing Tumour"
         }
 
-        for class_id, name in labels.items():
+        c1, c2, c3 = st.columns(3)
 
-            count = int(np.sum(prediction == class_id))
+        for col, (class_id, name) in zip(
+            [c1, c2, c3],
+            labels.items()
+        ):
 
-            st.write(
-                f"**{name}:** {count} predicted voxels"
+            count = int(
+                np.sum(prediction == class_id)
+            )
+
+            col.metric(
+                name,
+                f"{count:,}"
             )
 
         st.caption(
-            "These are model-predicted segmentation regions, "
-            "not confirmed clinical findings."
+            "Voxel counts represent model predictions, "
+            "not confirmed clinical measurements."
         )
 
-        # ==================================
-        # DOWNLOAD SEGMENTATION NIFTI
-        # ==================================
+
+# ==========================================
+# MODEL PERFORMANCE
+# ==========================================
+
+elif page == "Model Performance":
+
+    st.title("📊 Model Performance")
+
+    st.write(
+        "Preliminary pixel-aggregated validation metrics "
+        "on 299 tumour-containing slices from four validation patients."
+    )
+
+    classes = [
+        "NCR/NET",
+        "Edema",
+        "Enhancing Tumour"
+    ]
+
+    dice = [0.4129, 0.7430, 0.7600]
+    iou = [0.2602, 0.5911, 0.6129]
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric("NCR/NET Dice", "0.4129")
+    col2.metric("Edema Dice", "0.7430")
+    col3.metric("Enhancing Tumour Dice", "0.7600")
+
+    st.markdown("### Class-wise Evaluation")
+
+    fig, ax = plt.subplots(figsize=(9, 4))
+
+    x = np.arange(len(classes))
+    width = 0.35
+
+    ax.bar(
+        x - width/2,
+        dice,
+        width,
+        label="Dice"
+    )
+
+    ax.bar(
+        x + width/2,
+        iou,
+        width,
+        label="IoU"
+    )
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(classes)
+    ax.set_ylim(0, 1)
+    ax.set_ylabel("Score")
+    ax.legend()
+
+    st.pyplot(fig)
+
+    plt.close(fig)
+
+    st.warning(
+        "Preliminary results only. The model was trained "
+        "on 16 patients and validated on four patients. "
+        "These metrics are not clinical performance claims."
+    )
+
+
+# ==========================================
+# PATIENT RECORDS
+# ==========================================
+
+elif page == "Patient Records":
+
+    st.title("👥 Patient Records")
+
+    st.write(
+        "Use the BraTS 2021 patient records prepared "
+        "for your project demonstration."
+    )
+
+    st.info(
+        "20 patient records have been prepared for testing. "
+        "Upload one patient's four MRI modalities at a time "
+        "through the MRI Upload section."
+    )
+
+    if "patient_id" in st.session_state:
+
+        st.success(
+            f"Current patient: {st.session_state['patient_id']}"
+        )
+
+        if "prediction" in st.session_state:
+
+            st.write(
+                "Segmentation has been generated for this patient."
+            )
+
+    else:
+
+        st.write(
+            "No patient has been processed in this session yet."
+        )
+
+
+# ==========================================
+# DOWNLOAD REPORTS
+# ==========================================
+
+elif page == "Download Reports":
+
+    st.title("📄 Download Reports")
+
+    if "prediction" not in st.session_state:
+
+        st.warning("Process an MRI scan first.")
+
+    else:
+
+        prediction = st.session_state["prediction"]
+
+        patient_id = st.session_state.get(
+            "patient_id",
+            "Unknown"
+        )
 
         reference_nii = st.session_state["reference_nii"]
 
@@ -588,8 +898,6 @@ elif page == "Segmentation":
         )
 
         output_nii.header.set_data_dtype(np.uint8)
-
-        # Corrected NIfTI saving method
 
         temp_path = None
 
@@ -615,93 +923,71 @@ elif page == "Segmentation":
                 os.unlink(temp_path)
 
         st.download_button(
-            "Download Segmentation NIfTI",
+            "⬇️ Download NIfTI Segmentation",
             data=output_buffer,
-            file_name="neurofusion_segmentation.nii.gz",
-            mime="application/gzip"
+            file_name=f"{patient_id}_segmentation.nii.gz",
+            mime="application/gzip",
+            use_container_width=True
         )
 
-        # ==================================
-        # PDF REPORT
-        # ==================================
-
-        report = create_report(prediction)
+        report = create_report(
+            prediction,
+            patient_id
+        )
 
         st.download_button(
-            "Download PDF Report",
+            "⬇️ Download PDF Report",
             data=report,
-            file_name="neurofusion_report.pdf",
-            mime="application/pdf"
+            file_name=f"{patient_id}_report.pdf",
+            mime="application/pdf",
+            use_container_width=True
         )
-
-
-# ==========================================
-# MODEL INFORMATION
-# ==========================================
-
-elif page == "Model Information":
-
-    st.header("NeuroFusion Model Information")
-
-    st.write("**Architecture:** 2D U-Net")
-
-    st.write("**Input Channels:** 4")
-
-    st.write("**Output Classes:** 4")
-
-    st.write(
-        "**Input Modalities:** T1, T1ce, T2, FLAIR"
-    )
-
-    st.write(
-        "**Training Dataset:** BraTS 2021 Task 1"
-    )
-
-    st.write(
-        "**Training Framework:** PyTorch"
-    )
-
-    st.write(
-        "**Fusion Method:** Early Fusion / Channel Concatenation"
-    )
-
-    st.write("**Training Patients:** 16")
-
-    st.write("**Validation Patients:** 4")
-
-    st.warning(
-        "The current prototype was trained on a small patient subset. "
-        "Its validation metrics are preliminary and are not "
-        "evidence of clinical performance."
-    )
 
 
 # ==========================================
 # ABOUT
 # ==========================================
 
-elif page == "About":
+elif page == "About NeuroFusion":
 
-    st.header("About NeuroFusion")
+    st.title("ℹ️ About NeuroFusion")
 
-    st.write("""
-    NeuroFusion is a deep learning research project
-    designed to explore multi-modal brain MRI segmentation.
+    st.markdown("""
+    ### Project Overview
 
-    It combines four MRI modalities:
+    NeuroFusion is a multimodal brain MRI segmentation
+    research project using deep learning.
+
+    ### Technologies
+
+    - Python
+    - PyTorch
+    - Streamlit
+    - NumPy
+    - NiBabel
+    - Matplotlib
+    - BraTS 2021 Dataset
+
+    ### Model Architecture
+
+    A 2D U-Net with four input channels.
+
+    ### MRI Modalities
 
     - T1
     - T1ce
     - T2
     - FLAIR
 
-    A U-Net architecture processes the four modalities
-    together and predicts four segmentation classes.
+    ### Segmentation Classes
 
-    The project is intended for educational and research
-    purposes only.
+    - Background
+    - NCR/NET
+    - Edema
+    - Enhancing Tumour
+
+    ### Research Disclaimer
+
+    This application is an educational research prototype.
+    It is not intended for clinical diagnosis or treatment decisions.
     """)
-
-    st.caption(
-        "Developed as a CSE final-year project."
-    )
