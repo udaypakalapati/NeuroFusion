@@ -257,7 +257,6 @@ def read_mri(uploaded_file):
 
         volume = nii.get_fdata().astype(np.float32)
 
-        # Copy header and affine before temporary file closes.
         header = nii.header.copy()
         affine = nii.affine.copy()
 
@@ -333,7 +332,7 @@ def create_report(prediction, patient_id):
         pdf.drawString(
             60,
             y,
-            f"{name}: {count} predicted voxels"
+            f"{name}: {count:,} predicted voxels"
         )
 
         y -= 30
@@ -384,33 +383,50 @@ st.sidebar.success("Model: Multimodal 2D U-Net")
 
 if page == "Dashboard":
 
-    # Native Streamlit heading: no HTML tags displayed as text.
-    st.markdown(
-        "<div style='background:linear-gradient(110deg,#102b49,#1769aa);"
-        "padding:35px;border-radius:16px;margin-bottom:25px;'>",
-        unsafe_allow_html=True
-    )
+    # HIGH-CONTRAST DASHBOARD BANNER
 
-    st.markdown(
-        "<h1 style='color:white;text-align:center;'>"
-        "🧠 NeuroFusion Medical AI</h1>",
-        unsafe_allow_html=True
-    )
+    st.markdown("""
+    <div style="
+        background: linear-gradient(120deg, #061629 0%, #123f70 55%, #0878b9 100%);
+        padding: 45px 30px;
+        border-radius: 18px;
+        margin-bottom: 28px;
+        text-align: center;
+        border: 1px solid #2876ad;
+        box-shadow: 0 6px 20px rgba(0,0,0,0.18);
+    ">
 
-    st.markdown(
-        "<p style='color:#e1edfa;font-size:18px;text-align:center;'>"
-        "Multi-Modal MRI Fusion and Deep Learning for Brain Tumour "
-        "Detection and Segmentation</p>",
-        unsafe_allow_html=True
-    )
+        <h1 style="
+            color: #ffffff !important;
+            font-size: 46px !important;
+            font-weight: 800 !important;
+            margin-bottom: 16px;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.35);
+        ">
+            🧠 NeuroFusion Medical AI
+        </h1>
 
-    st.markdown(
-        "<p style='color:#e1edfa;font-size:14px;text-align:center;'>"
-        "AI-powered experimental brain MRI segmentation platform</p>",
-        unsafe_allow_html=True
-    )
+        <p style="
+            color: #ffffff !important;
+            font-size: 19px !important;
+            font-weight: 600 !important;
+            margin-bottom: 12px;
+        ">
+            Multi-Modal MRI Fusion and Deep Learning
+            for Brain Tumour Detection and Segmentation
+        </p>
 
-    st.markdown("</div>", unsafe_allow_html=True)
+        <p style="
+            color: #d8edff !important;
+            font-size: 15px !important;
+            font-weight: 500 !important;
+            margin-bottom: 0;
+        ">
+            AI-powered experimental brain MRI segmentation platform
+        </p>
+
+    </div>
+    """, unsafe_allow_html=True)
 
     st.subheader("Project Overview")
 
@@ -627,7 +643,6 @@ elif page == "MRI Upload":
 
                 except Exception as e:
                     st.error(f"Processing error: {e}")
-
 
     else:
 
@@ -942,4 +957,8 @@ elif page == "About NeuroFusion":
     - Edema
     - Enhancing Tumour
 
+    ### Research Disclaimer
+
+    This application is an educational research prototype.
+    It is not intended for clinical diagnosis or treatment decisions.
     """)
