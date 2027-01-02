@@ -383,50 +383,76 @@ st.sidebar.success("Model: Multimodal 2D U-Net")
 
 if page == "Dashboard":
 
-    # HIGH-CONTRAST DASHBOARD BANNER
+    # HIGH-CONTRAST NATIVE STREAMLIT HEADING
+    # No HTML tags are used in this heading.
 
-    st.markdown("""
-    <div style="
-        background: linear-gradient(120deg, #061629 0%, #123f70 55%, #0878b9 100%);
-        padding: 45px 30px;
-        border-radius: 18px;
-        margin-bottom: 28px;
-        text-align: center;
-        border: 1px solid #2876ad;
-        box-shadow: 0 6px 20px rgba(0,0,0,0.18);
-    ">
-
-        <h1 style="
-            color: #ffffff !important;
-            font-size: 46px !important;
-            font-weight: 800 !important;
-            margin-bottom: 16px;
-            text-shadow: 0 2px 5px rgba(0,0,0,0.35);
+    st.markdown(
+        """
+        <div style="
+            background: linear-gradient(120deg, #061629, #123f70, #0878b9);
+            padding: 38px;
+            border-radius: 18px;
+            text-align: center;
+            border: 2px solid #2876ad;
+            margin-bottom: 25px;
         ">
-            🧠 NeuroFusion Medical AI
-        </h1>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
-        <p style="
+    # Display heading outside the HTML container.
+    # This ensures the text is rendered by Streamlit itself.
+
+    st.markdown(
+        """
+        <style>
+        .nf-banner {
+            background: linear-gradient(120deg, #061629, #123f70, #0878b9);
+            padding: 35px 25px;
+            border-radius: 18px;
+            text-align: center;
+            margin-top: -85px;
+            margin-bottom: 30px;
+            position: relative;
+        }
+        .nf-title {
             color: #ffffff !important;
-            font-size: 19px !important;
-            font-weight: 600 !important;
+            font-size: 42px;
+            font-weight: 800;
+            margin: 0 0 15px 0;
+        }
+        .nf-subtitle {
+            color: #ffffff !important;
+            font-size: 19px;
+            font-weight: 600;
             margin-bottom: 12px;
-        ">
-            Multi-Modal MRI Fusion and Deep Learning
-            for Brain Tumour Detection and Segmentation
-        </p>
-
-        <p style="
+        }
+        .nf-description {
             color: #d8edff !important;
-            font-size: 15px !important;
-            font-weight: 500 !important;
+            font-size: 15px;
             margin-bottom: 0;
-        ">
-            AI-powered experimental brain MRI segmentation platform
-        </p>
+        }
+        </style>
+        """,
+        unsafe_allow_html=True
+    )
 
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown(
+        """
+        <div class="nf-banner">
+            <div class="nf-title">🧠 NeuroFusion Medical AI</div>
+            <div class="nf-subtitle">
+                Multi-Modal MRI Fusion and Deep Learning
+                for Brain Tumour Detection and Segmentation
+            </div>
+            <div class="nf-description">
+                AI-powered experimental brain MRI segmentation platform
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
     st.subheader("Project Overview")
 
@@ -957,8 +983,4 @@ elif page == "About NeuroFusion":
     - Edema
     - Enhancing Tumour
 
-    ### Research Disclaimer
-
-    This application is an educational research prototype.
-    It is not intended for clinical diagnosis or treatment decisions.
     """)
