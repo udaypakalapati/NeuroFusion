@@ -87,24 +87,6 @@ h1, h2, h3 {
     margin-bottom: 15px;
 }
 
-.hero {
-    background: linear-gradient(110deg, #102b49, #1769aa);
-    padding: 35px;
-    border-radius: 16px;
-    color: white;
-    margin-bottom: 25px;
-}
-
-.hero h1 {
-    color: white;
-    font-size: 35px;
-}
-
-.hero p {
-    color: #e1edfa;
-    font-size: 16px;
-}
-
 .small-text {
     color: #64748b;
     font-size: 13px;
@@ -282,7 +264,7 @@ def load_model():
 
 
 # ==========================================
-# PATIENT ID DETECTION
+# AUTOMATIC PATIENT ID DETECTION
 # ==========================================
 
 def get_patient_id(filename):
@@ -493,7 +475,7 @@ def create_report(prediction, patient_id):
     pdf.drawString(
         50,
         80,
-        "Educational research prototype. "
+        "Educational research output. "
         "Not intended for clinical diagnosis."
     )
 
@@ -526,7 +508,6 @@ page = st.sidebar.radio(
         "MRI Visualization",
         "Tumour Segmentation",
         "Model Performance",
-        "Patient Records",
         "Download Reports",
         "About NeuroFusion"
     ]
@@ -538,10 +519,6 @@ st.sidebar.success(
     "Model: Multimodal 2D U-Net"
 )
 
-st.sidebar.caption(
-    "Research Prototype | BraTS 2021"
-)
-
 
 # ==========================================
 # DASHBOARD
@@ -550,19 +527,25 @@ st.sidebar.caption(
 if page == "Dashboard":
 
     st.markdown("""
-    <div class="hero">
+    <div style="
+        background: linear-gradient(110deg, #102b49, #1769aa);
+        padding: 35px;
+        border-radius: 16px;
+        margin-bottom: 25px;
+        color: white;
+    ">
+        <h1 style="color:white; font-size:35px;">
+            NeuroFusion Medical AI
+        </h1>
 
-        <h1>NeuroFusion Medical AI</h1>
-
-        <p>
-        Multi-Modal MRI Fusion and Deep Learning
-        for Brain Tumour Detection and Segmentation
+        <p style="color:#e1edfa; font-size:18px;">
+            Multi-Modal MRI Fusion and Deep Learning
+            for Brain Tumour Detection and Segmentation
         </p>
 
-        <p>
-        AI-powered experimental brain MRI segmentation platform
+        <p style="color:#e1edfa; font-size:14px;">
+            AI-powered experimental brain MRI segmentation platform
         </p>
-
     </div>
     """, unsafe_allow_html=True)
 
@@ -675,8 +658,6 @@ elif page == "MRI Upload":
             flair_file
         ]
 
-        # Detect patient IDs from filenames
-
         patient_ids = [
             get_patient_id(file.name)
             for file in files_list
@@ -731,8 +712,6 @@ elif page == "MRI Upload":
             previous_filenames = st.session_state.get(
                 "processed_filenames"
             )
-
-            # Clear old patient results when new files arrive
 
             if (
                 previous_filenames is not None
@@ -826,8 +805,6 @@ elif page == "MRI Upload":
                             model,
                             image
                         )
-
-                    # Store the newly processed patient
 
                     st.session_state["mri_image"] = image
 
@@ -1077,8 +1054,8 @@ elif page == "Model Performance":
     st.title("📊 Model Performance")
 
     st.write(
-        "Preliminary pixel-aggregated validation metrics "
-        "on 299 tumour-containing slices from four validation patients."
+        "Class-wise segmentation evaluation using "
+        "Dice Similarity Coefficient and Intersection over Union."
     )
 
     classes = [
@@ -1157,51 +1134,6 @@ elif page == "Model Performance":
     st.pyplot(fig)
 
     plt.close(fig)
-
-    st.warning(
-        "Preliminary results only. The model was trained "
-        "on 16 patients and validated on four patients. "
-        "These metrics are not clinical performance claims."
-    )
-
-
-# ==========================================
-# PATIENT RECORDS
-# ==========================================
-
-elif page == "Patient Records":
-
-    st.title("👥 Patient Records")
-
-    st.write(
-        "Use the BraTS 2021 patient records prepared "
-        "for your project demonstration."
-    )
-
-    st.info(
-        "20 patient records have been prepared for testing. "
-        "Upload one patient's four MRI modalities at a time "
-        "through the MRI Upload section."
-    )
-
-    if "patient_id" in st.session_state:
-
-        st.success(
-            f"Current patient: "
-            f"{st.session_state['patient_id']}"
-        )
-
-        if "prediction" in st.session_state:
-
-            st.write(
-                "Segmentation has been generated for this patient."
-            )
-
-    else:
-
-        st.write(
-            "No patient has been processed in this session yet."
-        )
 
 
 # ==========================================
